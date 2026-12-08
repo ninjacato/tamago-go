@@ -7,3 +7,6 @@
 package runtime
 
 var ramSize uint32
+
+// wakeIdle is only used on tamago, see idle_tamago.go.
+func wakeIdle(urgent bool) {}

@@ -48,6 +48,7 @@ var (
 	Bloc   = uintptr(RamStart)
 	Exit   = sys_exit_group
 	Idle   func(until int64)
+	WakeIdle func(urgent bool)
 	ProcID func() uint64
 
 	Hwinit0  = func() {}

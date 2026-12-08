@@ -3220,6 +3220,12 @@ func handoffp(pp *p) {
 //
 //go:linkname wakep
 func wakep() {
+	if GOOS == "tamago" {
+		// Ps are never idle on tamago, so nothing below finds a P to
+		// start. A CPU with nothing to run waits in goos.Idle instead.
+		wakeIdle(false)
+	}
+
 	// Be conservative about spinning threads, only start one if none exist
 	// already.
 	if sched.nmspinning.Load() != 0 || !sched.nmspinning.CompareAndSwap(0, 1) {
@@ -6901,6 +6907,10 @@ func preemptone(pp *p) bool {
 	}
 	gp := mp.curg
 	if gp == nil || gp == mp.g0 {
+		if GOOS == "tamago" {
+			// The M may be waiting in goos.Idle while holding its P.
+			wakeIdle(true)
+		}
 		return false
 	}
 	if readgstatus(gp)&^_Gscan == _Gsyscall {
