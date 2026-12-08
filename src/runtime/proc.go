@@ -3322,6 +3322,21 @@ func gcstopm() {
 	pp.status = _Pgcstop
 	pp.gcStopTime = nanotime()
 	sched.stopwait--
+	if GOOS == "tamago" {
+		// The number of Ms is capped at the number of CPUs, so this M
+		// must be on the idle list before the world can be restarted.
+		// Otherwise startTheWorld finds no idle M for this P and asks
+		// for a new one, which no CPU is left to run.
+		mput(gp.m)
+		if sched.stopwait == 0 {
+			notewakeup(&sched.stopnote)
+		}
+		unlock(&sched.lock)
+		mPark()
+		acquirep(gp.m.nextp.ptr())
+		gp.m.nextp = 0
+		return
+	}
 	if sched.stopwait == 0 {
 		notewakeup(&sched.stopnote)
 	}
