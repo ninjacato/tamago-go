@@ -6932,6 +6932,14 @@ func preemptone(pp *p) bool {
 		preemptM(mp)
 	}
 
+	if GOOS == "tamago" {
+		// The goroutine may be somewhere it does not reach a
+		// preemption point from on its own, such as code the
+		// application runs at a lower privilege level. The
+		// application can bring it back.
+		wakeIdle(true)
+	}
+
 	return true
 }
 

@@ -216,6 +216,14 @@ func suspendG(gp *g) suspendGState {
 
 			casfrom_Gscanstatus(gp, _Gscanrunning, _Grunning)
 
+			if GOOS == "tamago" && needAsync {
+				// As in preemptone: the goroutine may be
+				// somewhere it does not reach a preemption
+				// point from on its own. The application can
+				// bring it back.
+				wakeIdle(true)
+			}
+
 			// Send asynchronous preemption. We do this
 			// after CASing the G back to _Grunning
 			// because preemptM may be synchronous and we
