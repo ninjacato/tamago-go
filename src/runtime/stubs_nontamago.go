@@ -7,3 +7,6 @@
 package runtime
 
 func sigReady() *g { return nil }
+
+// wakeIdle is only used on tamago, see idle_tamago.go.
+func wakeIdle(urgent bool) {}

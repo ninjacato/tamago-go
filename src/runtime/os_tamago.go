@@ -218,7 +218,9 @@ func semasleep(ns int64) int {
 				return -1
 			}
 		}
-		if goos.Idle != nil {
+		// A scheduler idle hook paired with WakeIdle may poll application work.
+		// A semaphore waiter can hold runtime locks or have no P.
+		if goos.Idle != nil && goos.WakeIdle == nil {
 			goos.Idle(deadline)
 		}
 	}

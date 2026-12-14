@@ -3274,6 +3274,12 @@ func handoffp(pp *p) {
 //
 //go:linkname wakep
 func wakep() {
+	if GOOS == "tamago" {
+		// Ps are never idle on tamago, so nothing below finds a P to
+		// start. A CPU with nothing to run waits in goos.Idle instead.
+		wakeIdle(false)
+	}
+
 	// Be conservative about spinning threads, only start one if none exist
 	// already.
 	if sched.nmspinning.Load() != 0 || !sched.nmspinning.CompareAndSwap(0, 1) {
@@ -3376,6 +3382,21 @@ func gcstopm() {
 	pp.status = _Pgcstop
 	pp.gcStopTime = nanotime()
 	sched.stopwait--
+	if GOOS == "tamago" {
+		// The number of Ms is capped at the number of CPUs, so this M
+		// must be on the idle list before the world can be restarted.
+		// Otherwise startTheWorld finds no idle M for this P and asks
+		// for a new one, which no CPU is left to run.
+		mput(gp.m)
+		if sched.stopwait == 0 {
+			notewakeup(&sched.stopnote)
+		}
+		unlock(&sched.lock)
+		mPark()
+		acquirep(gp.m.nextp.ptr())
+		gp.m.nextp = 0
+		return
+	}
 	if sched.stopwait == 0 {
 		notewakeup(&sched.stopnote)
 	}
@@ -6992,6 +7013,10 @@ func preemptone(pp *p) bool {
 	}
 	gp := mp.curg
 	if gp == nil || gp == mp.g0 {
+		if GOOS == "tamago" {
+			// The M may be waiting in goos.Idle while holding its P.
+			wakeIdle(true)
+		}
 		return false
 	}
 	if readgstatus(gp)&^_Gscan == _Gsyscall {
@@ -7011,6 +7036,14 @@ func preemptone(pp *p) bool {
 	if preemptMSupported && debug.asyncpreemptoff == 0 {
 		pp.preempt = true
 		preemptM(mp)
+	}
+
+	if GOOS == "tamago" {
+		// The goroutine may be somewhere it does not reach a
+		// preemption point from on its own, such as code the
+		// application runs at a lower privilege level. The
+		// application can bring it back.
+		wakeIdle(true)
 	}
 
 	return true
